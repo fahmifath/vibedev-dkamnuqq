@@ -1,6 +1,5 @@
 ﻿<!DOCTYPE html>
 <html lang="en">
-
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -10,6 +9,7 @@
     content="Convert your pet's age to human years with species-specific, scientifically-reasoned curves for dogs, cats, rabbits, hamsters, and parrots.">
   <title>Pet Age Translator</title>
   <style>
+    /* ── Design tokens ─────────────────────────────────── */
     :root {
       --bg: #0f1117;
       --surface: #1a1d27;
@@ -17,22 +17,52 @@
       --border: #2e3350;
       --text: #e8eaf6;
       --muted: #7b82a8;
-      --accent: #7c6af7;
-      --accent-glow: rgba(124, 106, 247, .25);
+      --accent: #7c6af7;        /* UI chrome: focus rings, links */
+      --accent-glow: rgba(124,106,247,.25);
       --warn: #e8a444;
       --radius: 14px;
       --radius-sm: 8px;
       --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
       --t: .2s;
+      /* Species accent — overridden per .card[data-sp] */
+      --sp-color: #f59e0b;
+      --sp-glow:  rgba(245,158,11,.25);
+      --sp-bg:    rgba(245,158,11,.13);
+      --sp-bd:    rgba(245,158,11,.35);
     }
 
-    *,
-    *::before,
-    *::after {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0
+    /* ── Species accent colours ────────────────────────────
+       Each species gets a distinct hue applied to selected
+       button border/glow, stage badge, and result panel border.
+       Set on card element via data-sp attribute (updated in JS).  */
+    .card[data-sp="dog"]     { --sp-color:#f59e0b; --sp-glow:rgba(245,158,11,.25); --sp-bg:rgba(245,158,11,.13); --sp-bd:rgba(245,158,11,.35); }
+    .card[data-sp="cat"]     { --sp-color:#ec4899; --sp-glow:rgba(236,72,153,.25);  --sp-bg:rgba(236,72,153,.13);  --sp-bd:rgba(236,72,153,.35); }
+    .card[data-sp="rabbit"]  { --sp-color:#10b981; --sp-glow:rgba(16,185,129,.25);  --sp-bg:rgba(16,185,129,.13);  --sp-bd:rgba(16,185,129,.35); }
+    .card[data-sp="hamster"] { --sp-color:#f97316; --sp-glow:rgba(249,115,22,.25);  --sp-bg:rgba(249,115,22,.13);  --sp-bd:rgba(249,115,22,.35); }
+    .card[data-sp="parrot"]  { --sp-color:#14b8a6; --sp-glow:rgba(20,184,166,.25);  --sp-bg:rgba(20,184,166,.13);  --sp-bd:rgba(20,184,166,.35); }
+
+    /* ── Light mode ────────────────────────────────────────
+       Automatically applied when OS/browser is in light mode. */
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f0f2fa;
+        --surface: #ffffff;
+        --surface2: #eceef8;
+        --border: #d0d4e8;
+        --text: #1a1d27;
+        --muted: #5a6080;
+        --accent: #6357e0;
+        --accent-glow: rgba(99,87,224,.18);
+        --warn: #b45309;
+      }
+      .result-num {
+        background: linear-gradient(135deg,#3730a3 20%,#7c6af7);
+        -webkit-background-clip: text;
+        background-clip: text;
+      }
     }
+
+    *,*::before,*::after { box-sizing:border-box; margin:0; padding:0 }
 
     body {
       font-family: var(--font);
@@ -44,7 +74,7 @@
       align-items: center;
       justify-content: center;
       padding: 1.5rem 1rem 2.5rem;
-      background-image: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(124, 106, 247, .15), transparent);
+      background-image: radial-gradient(ellipse 80% 50% at 50% -10%,rgba(124,106,247,.12),transparent);
     }
 
     .card {
@@ -54,374 +84,248 @@
       padding: 2rem 1.75rem;
       width: 100%;
       max-width: 480px;
-      box-shadow: 0 8px 40px rgba(0, 0, 0, .5);
+      box-shadow: 0 8px 40px rgba(0,0,0,.4);
     }
 
-    .hdr {
-      text-align: center;
-      margin-bottom: 1rem
+    /* Medium breakpoint: more breathing room on wider screens */
+    @media (min-width:600px) {
+      .card { padding: 2.25rem 2.25rem }
     }
 
+    .hdr { text-align:center; margin-bottom:1rem }
     .hdr h1 {
-      font-size: 1.55rem;
-      font-weight: 700;
-      letter-spacing: -.02em;
-      background: linear-gradient(135deg, #a89bff, #7c6af7 60%, #5c9bff);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
+      font-size:1.55rem; font-weight:700; letter-spacing:-.02em;
+      background:linear-gradient(135deg,#a89bff,#7c6af7 60%,#5c9bff);
+      -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
     }
-
-    .hdr p {
-      color: var(--muted);
-      font-size: .85rem;
-      margin-top: .35rem
-    }
+    .hdr p { color:var(--muted); font-size:.85rem; margin-top:.35rem }
 
     details.info {
-      margin: .85rem 0 1.4rem;
-      font-size: .78rem;
-      color: var(--muted);
-      text-align: center
+      margin:.85rem 0 1.4rem;
+      font-size:.78rem; color:var(--muted); text-align:center;
     }
-
     details.info summary {
-      cursor: pointer;
-      color: var(--accent);
-      font-weight: 600;
-      list-style: none;
-      display: inline-block;
-      padding: .2rem .5rem;
-      border-radius: 6px;
-      transition: background var(--t);
+      cursor:pointer; color:var(--accent); font-weight:600;
+      list-style:none; display:inline-block;
+      padding:.2rem .5rem; border-radius:6px; transition:background var(--t);
     }
-
-    details.info summary::-webkit-details-marker {
-      display: none
-    }
-
+    details.info summary::-webkit-details-marker { display:none }
     details.info summary:hover,
-    details.info summary:focus-visible {
-      background: var(--surface2)
-    }
-
+    details.info summary:focus-visible { background:var(--surface2) }
     details.info p {
-      margin-top: .5rem;
-      line-height: 1.5;
-      text-align: left;
-      background: var(--surface2);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      padding: .7rem .85rem
+      margin-top:.5rem; line-height:1.5; text-align:left;
+      background:var(--surface2); border:1px solid var(--border);
+      border-radius:var(--radius-sm); padding:.7rem .85rem;
     }
 
     .species-group {
-      display: flex;
-      gap: .5rem;
-      flex-wrap: wrap;
-      justify-content: center;
-      margin-bottom: 1.5rem
+      display:flex; gap:.5rem; flex-wrap:wrap;
+      justify-content:center; margin-bottom:1.5rem;
     }
-
     .sp-btn {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: .25rem;
-      padding: .55rem .7rem;
-      background: var(--surface2);
-      border: 2px solid var(--border);
-      border-radius: var(--radius-sm);
-      color: var(--muted);
-      font-size: .72rem;
-      font-family: var(--font);
-      font-weight: 600;
-      cursor: pointer;
-      transition: border-color var(--t), color var(--t), background var(--t), transform var(--t), box-shadow var(--t);
-      flex: 1 1 72px;
-      min-width: 68px;
-      max-width: 88px;
-      user-select: none;
+      display:flex; flex-direction:column; align-items:center; gap:.25rem;
+      padding:.55rem .7rem; background:var(--surface2);
+      border:2px solid var(--border); border-radius:var(--radius-sm);
+      color:var(--muted); font-size:.72rem; font-family:var(--font);
+      font-weight:600; cursor:pointer;
+      transition:border-color var(--t),color var(--t),background var(--t),
+                 transform var(--t),box-shadow var(--t);
+      flex:1 1 72px; min-width:68px; max-width:88px; user-select:none;
     }
-
-    .sp-btn .ico {
-      font-size: 1.5rem;
-      line-height: 1
-    }
-
-    .sp-btn:hover {
-      border-color: var(--accent);
-      color: var(--text);
-      transform: translateY(-2px)
-    }
-
-    .sp-btn:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px
-    }
-
+    .sp-btn .ico { font-size:1.5rem; line-height:1 }
+    .sp-btn:hover { border-color:var(--sp-color); color:var(--text); transform:translateY(-2px) }
+    .sp-btn:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
     .sp-btn[aria-pressed="true"] {
-      border-color: var(--accent);
-      background: rgba(124, 106, 247, .18);
-      color: var(--text);
-      box-shadow: 0 0 16px var(--accent-glow);
+      border-color:var(--sp-color); background:var(--sp-bg);
+      color:var(--text); box-shadow:0 0 16px var(--sp-glow);
     }
+    .sp-btn:active { transform:scale(.96) }
 
-    .sp-btn:active {
-      transform: scale(.96)
-    }
-
-    .input-wrap {
-      margin-bottom: 1.5rem
-    }
-
+    .input-wrap { margin-bottom:1.5rem }
     .input-wrap label {
-      display: block;
-      font-size: .8rem;
-      font-weight: 600;
-      color: var(--muted);
-      margin-bottom: .5rem;
-      letter-spacing: .04em;
-      text-transform: uppercase;
+      display:block; font-size:.8rem; font-weight:600; color:var(--muted);
+      margin-bottom:.5rem; letter-spacing:.04em; text-transform:uppercase;
     }
-
-    .input-row {
-      position: relative
-    }
-
+    .input-row { position:relative }
     .age-input {
-      width: 100%;
-      padding: .8rem 3.5rem .8rem 1rem;
-      background: var(--surface2);
-      border: 2px solid var(--border);
-      border-radius: var(--radius-sm);
-      color: var(--text);
-      font-size: 1.15rem;
-      font-family: var(--font);
-      font-weight: 600;
-      transition: border-color var(--t), box-shadow var(--t);
-      -moz-appearance: textfield;
+      width:100%; padding:.8rem 3.5rem .8rem 1rem;
+      background:var(--surface2); border:2px solid var(--border);
+      border-radius:var(--radius-sm); color:var(--text);
+      font-size:1.15rem; font-family:var(--font); font-weight:600;
+      transition:border-color var(--t),box-shadow var(--t);
+      -moz-appearance:textfield;
     }
-
     .age-input::-webkit-inner-spin-button,
-    .age-input::-webkit-outer-spin-button {
-      -webkit-appearance: none
-    }
-
-    .age-input::placeholder {
-      color: var(--muted);
-      font-weight: 400
-    }
-
-    .age-input:focus {
-      outline: none;
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px var(--accent-glow)
-    }
-
-    .age-input:invalid {
-      border-color: var(--warn)
-    }
-
+    .age-input::-webkit-outer-spin-button { -webkit-appearance:none }
+    .age-input::placeholder { color:var(--muted); font-weight:400 }
+    .age-input:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-glow) }
+    .age-input:invalid { border-color:var(--warn) }
     .age-unit {
-      position: absolute;
-      right: .9rem;
-      top: 50%;
-      transform: translateY(-50%);
-      font-size: .8rem;
-      color: var(--muted);
-      pointer-events: none;
-      font-weight: 600;
+      position:absolute; right:.9rem; top:50%; transform:translateY(-50%);
+      font-size:.8rem; color:var(--muted); pointer-events:none; font-weight:600;
     }
 
-    .msg {
-      font-size: .8rem;
-      margin-top: .45rem;
-      min-height: 1.1em;
-      transition: opacity var(--t)
-    }
-
-    .msg.err {
-      color: var(--warn)
-    }
-
-    .msg.ok {
-      color: transparent
-    }
+    /* role="status" on #age-msg: polite live region for error messages.
+       Using role="status" + aria-live="polite" (not role="alert" which
+       would be assertive and interrupt screen reader mid-sentence). */
+    .msg { font-size:.8rem; margin-top:.45rem; min-height:1.1em }
+    .msg.err { color:var(--warn) }
+    .msg.ok  { color:transparent }
 
     .result-panel {
-      background: var(--surface2);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 1.4rem 1.25rem;
-      text-align: center;
-      min-height: 9rem;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: .5rem;
-      transition: border-color var(--t);
+      background:var(--surface2); border:1px solid var(--border);
+      border-radius:var(--radius); padding:1.4rem 1.25rem;
+      text-align:center; min-height:9rem;
+      display:flex; flex-direction:column; align-items:center;
+      justify-content:center; gap:.5rem; transition:border-color var(--t);
     }
-
-    .result-panel.active {
-      border-color: var(--accent)
-    }
+    .result-panel.active { border-color:var(--sp-color) }
 
     .stage-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: .4rem;
-      background: rgba(124, 106, 247, .15);
-      border: 1px solid rgba(124, 106, 247, .35);
-      border-radius: 999px;
-      padding: .25rem .75rem;
-      font-size: .78rem;
-      font-weight: 700;
-      letter-spacing: .05em;
-      text-transform: uppercase;
-      color: #a89bff;
+      display:inline-flex; align-items:center; gap:.4rem;
+      background:var(--sp-bg); border:1px solid var(--sp-bd);
+      border-radius:999px; padding:.25rem .75rem;
+      font-size:.78rem; font-weight:700; letter-spacing:.05em;
+      text-transform:uppercase; color:var(--sp-color);
+      transition:background var(--t),border-color var(--t),color var(--t);
     }
 
     .result-num {
-      font-size: 3.5rem;
-      font-weight: 800;
-      line-height: 1;
-      letter-spacing: -.04em;
-      background: linear-gradient(135deg, #fff 20%, #a89bff);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      font-variant-numeric: tabular-nums;
+      font-size:3.5rem; font-weight:800; line-height:1; letter-spacing:-.04em;
+      background:linear-gradient(135deg,#fff 20%,#a89bff);
+      -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+      font-variant-numeric:tabular-nums;
     }
-
     .result-num .unit {
-      font-size: 1.1rem;
-      font-weight: 500;
-      -webkit-text-fill-color: #7b82a8;
-      color: #7b82a8;
-      margin-left: .25rem;
+      font-size:1.1rem; font-weight:500;
+      -webkit-text-fill-color:#7b82a8; color:#7b82a8; margin-left:.25rem;
+    }
+    .flavour { font-size:.88rem; color:var(--muted); line-height:1.5; max-width:360px; font-style:italic }
+    .placeholder { color:var(--muted); font-size:.95rem; font-style:italic }
+    footer { margin-top:1.2rem; text-align:center; color:var(--muted); font-size:.72rem }
+
+    @media (max-width:360px) {
+      .card { padding:1.4rem 1rem }
+      .result-num { font-size:2.8rem }
+      .sp-btn { min-width:58px; padding:.5rem; font-size:.68rem }
+      .sp-btn .ico { font-size:1.3rem }
     }
 
-    .flavour {
-      font-size: .88rem;
-      color: var(--muted);
-      line-height: 1.5;
-      max-width: 360px;
-      font-style: italic
-    }
-
-    .placeholder {
-      color: var(--muted);
-      font-size: .95rem;
-      font-style: italic
-    }
-
-    footer {
-      margin-top: 1.2rem;
-      text-align: center;
-      color: var(--muted);
-      font-size: .72rem
-    }
-
-    @media(max-width:360px) {
-      .card {
-        padding: 1.4rem 1rem
-      }
-
-      .result-num {
-        font-size: 2.8rem
-      }
-
-      .sp-btn {
-        min-width: 58px;
-        padding: .5rem .5rem;
-        font-size: .68rem
-      }
-
-      .sp-btn .ico {
-        font-size: 1.3rem
-      }
-    }
-
-    @media(prefers-reduced-motion:reduce) {
-      * {
-        transition: none !important;
-        animation: none !important
-      }
+    @media (prefers-reduced-motion:reduce) {
+      *,*::before,*::after { transition:none !important; animation:none !important }
     }
   </style>
 </head>
 
 <body>
-  <main class="card" role="main">
+  <main class="card" data-sp="dog" role="main">
     <div class="hdr">
-      <h1>🐾 Pet Age Translator</h1>
+      <h1>&#x1F43E; Pet Age Translator</h1>
       <p>How old is your pet in human years?</p>
     </div>
     <details class="info">
       <summary>Why these numbers?</summary>
-      <p>Each species ages on its own curve, not a flat "×7". Most pets age fastest in
-        their first one to two years, then settle into a steady per-year rate that
-        depends on typical adult size and lifespan &mdash; loosely following
-        veterinary references (AVMA/ISFM-style tables) rather than the old
-        one-size-fits-all multiplier.</p>
+      <p>Each species ages on its own curve, not a flat &#x22;&#xD7;7&#x22;. Most pets age fastest in
+        their first one to two years, then settle into a steady per-year rate that depends
+        on typical adult size and lifespan &#x2014; following veterinary references
+        (AVMA/ISFM-style tables) rather than the old one-size-fits-all multiplier.</p>
     </details>
     <div class="species-group" role="group" aria-label="Select pet species"></div>
     <div class="input-wrap">
-      <label for="age-input">Pet&rsquo;s age</label>
+      <label for="age-input">Pet&#x2019;s age</label>
       <div class="input-row">
-        <input id="age-input" class="age-input" type="number" min="0" max="500" step="0.5" placeholder="e.g. 3"
-          inputmode="decimal" autocomplete="off" aria-describedby="age-msg">
+        <input id="age-input" class="age-input" type="number" min="0" max="500" step="0.5"
+          placeholder="e.g. 3" inputmode="decimal" autocomplete="off" aria-describedby="age-msg">
         <span class="age-unit" aria-hidden="true">yrs</span>
       </div>
-      <div id="age-msg" class="msg ok" role="alert" aria-live="polite"></div>
+      <!-- role="status" provides polite live region without the assertive
+           interruption of role="alert". Errors are important but not urgent. -->
+      <div id="age-msg" class="msg ok" role="status" aria-live="polite"></div>
     </div>
     <section id="result-panel" class="result-panel" aria-live="polite" aria-atomic="true"
       aria-label="Converted age result"></section>
   </main>
-  <footer>No data stored &middot; Pure HTML &amp; JS &middot; <span id="yr"></span></footer>
+  <footer>No data stored &#xB7; Pure HTML &amp; JS &#xB7; <span id="yr"></span></footer>
+
   <script>
     "use strict";
-    /* ══════════════════════════════════════════════════════════
+    /* =========================================================
        PET AGE TRANSLATOR
-       All rendering uses createElement/textContent (no innerHTML)
-       so nothing here ever parses a string as markup, even though
-       every value currently in play is internally generated.
-       ══════════════════════════════════════════════════════════ */
+       All DOM writes use createElement / textContent exclusively
+       (no innerHTML), so no user-supplied value ever reaches the
+       HTML parser.
+       ========================================================= */
 
-    /* 1. Species list */
+    /* 1. Species metadata */
     const SPECIES = [
-      { id: 'dog', label: 'Dog', icon: '🐶' },
-      { id: 'cat', label: 'Cat', icon: '🐱' },
-      { id: 'rabbit', label: 'Rabbit', icon: '🐰' },
-      { id: 'hamster', label: 'Hamster', icon: '🐹' },
-      { id: 'parrot', label: 'Parrot', icon: '🦜' },
+      { id: "dog",     label: "Dog",     icon: "\uD83D\uDC36" },
+      { id: "cat",     label: "Cat",     icon: "\uD83D\uDC31" },
+      { id: "rabbit",  label: "Rabbit",  icon: "\uD83D\uDC30" },
+      { id: "hamster", label: "Hamster", icon: "\uD83D\uDC39" },
+      { id: "parrot",  label: "Parrot",  icon: "\uD83E\uDD9C" },
     ];
 
-    /* 2. Conversion curves — piecewise linear segments.
-       Each entry: {upTo: pet-age-ceiling, rate: human-yrs-per-pet-yr}
-       Rationale mirrors veterinary aging tables (AVMA/ISFM-style):
-       rapid early maturation, then a slower, steady adult rate.
-    
-       Spot-checked boundary values (verified against piecewise() below):
-         dog     age 1  -> 15.0   |  age 2  -> 24.0  |  age 10 -> 64.0
-         cat     age 1  -> 15.0   |  age 2  -> 24.0
-         rabbit  age 1  -> 18.0
-         hamster age 1  -> 25.0   |  age 2  -> 45.0
-         parrot  age 30 -> 80.5
-    */
+    /* 2. Conversion curves (piecewise-linear).
+       Format: [{ upTo: pet-age ceiling (yrs), rate: human-yrs per pet-yr }, ...]
+       Segments must be sorted by upTo; the last entry uses Infinity.
+
+       Approach: model the well-documented rapid early maturation
+       (large human-age jump in yr 1-2) then a lower steady rate for
+       adulthood. Rates are calibrated so a pet at its typical maximum
+       age maps to roughly 70-80 human years.
+
+       DOG  -- Anchor species.
+         Sources: AVMA guidance; Nature Aging 2020 DNA-methylation study.
+         Typical lifespan: 12-13 yrs (varies by breed/size).
+         yr 0-1  x15 : Puppy neurological/skeletal development
+                        equivalent to reaching human adolescence (~15).
+         yr 1-2  x 9 : Canine adolescence; cumulative ~24 human yrs.
+         yr 2+   x 5 : Steady adult plateau; age 12 ~ 74 human yrs (senior).
+
+       CAT  -- Source: ISFM / International Cat Care age chart.
+         Typical lifespan: ~15 yrs. Cats age slightly slower than dogs post-yr 2.
+         yr 0-1  x15 : Rapid kittenhood, mirrors dog.
+         yr 1-2  x 9 : Teen cat; cumulative ~24 human yrs (matches ISFM).
+         yr 2+   x 4 : Adult plateau; age 15 ~ 76 human yrs (ISFM "senior").
+
+       RABBIT  -- Sources: RWAF / PDSA references.
+         Typical lifespan: 8-10 yrs. Sexual maturity at 4-6 months.
+         yr 0-1  x18 : Rapid juvenile period; ~18 human yrs by age 1.
+         yr 1+   x 6 : Moderate adult rate; age 9 ~ 66 human yrs.
+
+       HAMSTER  -- Most compressed lifecycle of the five.
+         Typical lifespan: 2-3 yrs (~4.8x faster ratio than dog).
+         yr 0-1  x25 : Entire childhood + adolescence packed into one year.
+         yr 1-2  x20 : Peak-adult to early-senior; cumulative ~45 at age 2.
+         yr 2+   x15 : Final senior years; age 3 ~ 60 human yrs.
+
+       PARROT  -- Median pet lifespan 20-30 yrs; a slow maturer.
+         (Budgerigars <10 yrs; macaws 50-80 yrs -- modelling a medium parrot.)
+         yr 0-1  x 5 : Very slow juvenile year; ~5 human yrs.
+         yr 1-2  x 4 : Still a chick; cumulative ~9.
+         yr 2-3  x 4 : Teen parrot; ~13 human yrs by age 3.
+         yr 3+   x2.5: Very long adult plateau; age 30 ~ 80.5 human yrs.   */
     const CURVES = {
-      dog: [{ upTo: 1, rate: 15 }, { upTo: 2, rate: 9 }, { upTo: Infinity, rate: 5 }],
-      cat: [{ upTo: 1, rate: 15 }, { upTo: 2, rate: 9 }, { upTo: Infinity, rate: 4 }],
-      rabbit: [{ upTo: 1, rate: 18 }, { upTo: Infinity, rate: 6 }],
-      hamster: [{ upTo: 1, rate: 25 }, { upTo: 2, rate: 20 }, { upTo: Infinity, rate: 15 }],
-      parrot: [{ upTo: 1, rate: 5 }, { upTo: 2, rate: 4 }, { upTo: 3, rate: 4 }, { upTo: Infinity, rate: 2.5 }],
+      dog:     [{ upTo: 1, rate: 15 }, { upTo: 2, rate:  9 }, { upTo: Infinity, rate:  5   }],
+      cat:     [{ upTo: 1, rate: 15 }, { upTo: 2, rate:  9 }, { upTo: Infinity, rate:  4   }],
+      rabbit:  [{ upTo: 1, rate: 18 },                         { upTo: Infinity, rate:  6   }],
+      hamster: [{ upTo: 1, rate: 25 }, { upTo: 2, rate: 20 }, { upTo: Infinity, rate: 15   }],
+      parrot:  [{ upTo: 1, rate:  5 }, { upTo: 2, rate:  4 }, { upTo: 3, rate: 4 },
+                                                               { upTo: Infinity, rate:  2.5 }],
     };
 
-    /* Maximum sensible raw pet age per species (beyond = clamped) */
+    /* Maximum tracked raw pet age per species. Input beyond this value is
+       clamped with a warning. Chosen to represent a documented extreme lifespan
+       (not the average), so normal use is always within range. */
     const AGE_CAP = { dog: 25, cat: 28, rabbit: 18, hamster: 5, parrot: 80 };
 
+    /**
+     * Evaluate a piecewise-linear curve for a given pet age.
+     * Pure function: no side effects.
+     * @param  {number} age  - Pet age in years (>= 0).
+     * @param  {Array}  segs - Sorted segment array (see CURVES above).
+     * @returns {number} Human-equivalent age in years.
+     */
     function piecewise(age, segs) {
       let h = 0, prev = 0;
       for (const s of segs) {
@@ -432,93 +336,116 @@
       }
       return h;
     }
-    function convert(sp, age) { return piecewise(Math.min(age, AGE_CAP[sp]), CURVES[sp]); }
 
-    /* Each species reaches a different maximum human-equivalent age
-       (a hamster tops out far lower than a parrot). Life stages below
-       are defined as fractions of a REF_LIFESPAN-year human life, then
-       scaled per species against its own ceiling — so "Teenager" lands
-       at a comparable point in a hamster's short life and a parrot's
-       long one, instead of stages racing by for short-lived pets. */
-    const REF_LIFESPAN = 80;
-    const HMAX = Object.fromEntries(SPECIES.map(s => [s.id, convert(s.id, AGE_CAP[s.id])]));
-
-    /* 3. Life stages — thresholds in reference human-equivalent years */
-    const STAGES = [
-      { max: 2, id: 'newborn', label: 'Newborn', icon: '🍼' },
-      { max: 12, id: 'toddler', label: 'Toddler', icon: '🧒' },
-      { max: 17, id: 'teen', label: 'Teenager', icon: '🎒' },
-      { max: 29, id: 'youngadult', label: 'Young Adult', icon: '🌟' },
-      { max: 49, id: 'middleaged', label: 'Middle-Aged', icon: '💼' },
-      { max: 69, id: 'senior', label: 'Senior', icon: '🌿' },
-      { max: Infinity, id: 'elder', label: 'Elder', icon: '🧓' },
-    ];
-    function getStage(h, sp) {
-      const scaled = h / HMAX[sp] * REF_LIFESPAN;
-      return STAGES.find(s => scaled <= s.max);
+    /** Convert raw pet age to human-equivalent years. */
+    function convert(sp, age) {
+      return piecewise(Math.min(age, AGE_CAP[sp]), CURVES[sp]);
     }
 
-    /* 4. Flavour sentences — one distinct template per stage */
+    /* 3. Life-stage thresholds.
+       Applied DIRECTLY to the human-equivalent age (not re-scaled),
+       as specified by the brief: "map the converted human-equivalent
+       age... to one of" the stages below.
+       Thresholds mirror human-development milestones (psychology /
+       geriatric medicine literature). Named constants -- no magic
+       numbers in the logic that follows.                              */
+    const NEWBORN_MAX     =  2;   /* 0-2   neonatal / early infancy    */
+    const TODDLER_MAX     = 12;   /* 3-12  childhood                   */
+    const TEEN_MAX        = 17;   /* 13-17 adolescence                 */
+    const YOUNG_ADULT_MAX = 29;   /* 18-29 young adulthood             */
+    const MIDDLE_AGE_MAX  = 49;   /* 30-49 middle age                  */
+    const SENIOR_MAX      = 69;   /* 50-69 senior                      */
+    /* 70+  elder (no upper cap needed)                                 */
+
+    const STAGES = [
+      { max: NEWBORN_MAX,     id: "newborn",    label: "Newborn",     icon: "\uD83C\uDF7C" },
+      { max: TODDLER_MAX,     id: "toddler",    label: "Toddler",     icon: "\uD83E\uDDD2" },
+      { max: TEEN_MAX,        id: "teen",       label: "Teenager",    icon: "\uD83C\uDF92" },
+      { max: YOUNG_ADULT_MAX, id: "youngadult", label: "Young Adult", icon: "\uD83C\uDF1F" },
+      { max: MIDDLE_AGE_MAX,  id: "middleaged", label: "Middle-Aged", icon: "\uD83D\uDCBC" },
+      { max: SENIOR_MAX,      id: "senior",     label: "Senior",      icon: "\uD83C\uDF3F" },
+      { max: Infinity,        id: "elder",      label: "Elder",       icon: "\uD83E\uDDD3" },
+    ];
+
+    /**
+     * Return the life stage for a given human-equivalent age.
+     * Falls back to Elder (last stage) as a safety net in case of
+     * an unexpected value -- guards against future curve changes
+     * producing a value that no stage catches.
+     */
+    function getStage(humanAge) {
+      return STAGES.find(function(s) { return humanAge <= s.max; })
+        || STAGES[STAGES.length - 1];
+    }
+
+    /* 4. Flavour sentences -- one distinct template per stage.
+       Pluralisation: integer 1 -> "year", everything else -> "years".
+       Hyphenated compound adjectives (e.g. "3-year-old") always use
+       the singular "year" regardless of the number, per English grammar. */
     function flavour(sid, name, pa, ha) {
-      const s = pa === 1 ? '' : 's';
-      const m = {
-        newborn: `Your tiny ${name} is only ${pa} year${s} old — just ${ha} human years. Still discovering everything for the very first time. 🌍`,
-        toddler: `At ${pa} year${s}, your ${name} is like a curious ${ha}-year-old human — full of wonder and absolutely zero chill.`,
-        teen: `A ${pa}-year-old ${name} is the human equivalent of ${ha} — boundless energy, strong opinions, and selective hearing. 😄`,
-        youngadult: `Your ${pa}-year-old ${name} is basically a ${ha}-year-old human — peak vitality, fully in their stride.`,
-        middleaged: `At ${pa}, your ${name} has the wisdom of a ${ha}-year-old human — life experience? Plenty. Nap enthusiasm? Growing.`,
-        senior: `Your ${pa}-year-old ${name} has earned every grey whisker — that's ${ha} human years of love and adventures.`,
-        elder: `A remarkable ${pa} years! Your ${name} is an extraordinary ${ha} in human terms — pure legend, wrapped in fur (or feathers).`,
+      var yr  = (pa === 1 && Number.isInteger(pa)) ? "year" : "years"; /* standalone */
+      var yrc = "year";   /* always singular in hyphenated compound: 2-year-old */
+      var m = {
+        newborn:    "Your tiny " + name + " is only " + pa + " " + yr + " old \u2014 just " + ha + " human years. Still discovering everything for the very first time. \uD83C\uDF0D",
+        toddler:    "At " + pa + " " + yr + ", your " + name + " is like a curious " + ha + "-year-old human \u2014 full of wonder and absolutely zero chill.",
+        teen:       "A " + pa + "-" + yrc + "-old " + name + " is the human equivalent of " + ha + " \u2014 boundless energy, strong opinions, and selective hearing. \uD83D\uDE04",
+        youngadult: "Your " + pa + "-" + yrc + "-old " + name + " is basically a " + ha + "-year-old human \u2014 peak vitality, fully in their stride.",
+        middleaged: "At " + pa + " " + yr + ", your " + name + " has the wisdom of a " + ha + "-year-old human \u2014 life experience? Plenty. Nap enthusiasm? Growing.",
+        senior:     "Your " + pa + "-" + yrc + "-old " + name + " has earned every grey whisker \u2014 that\u2019s " + ha + " human years of love and adventures.",
+        elder:      "A remarkable " + pa + " " + yr + "! Your " + name + " is an extraordinary " + ha + " in human terms \u2014 pure legend, wrapped in fur (or feathers).",
       };
       return m[sid];
     }
 
-    /* 5. DOM refs */
-    const grp = document.querySelector('.species-group');
-    const inp = document.getElementById('age-input');
-    const msg = document.getElementById('age-msg');
-    const panel = document.getElementById('result-panel');
-    document.getElementById('yr').textContent = new Date().getFullYear();
+    /* 5. DOM references */
+    var card  = document.querySelector(".card");
+    var grp   = document.querySelector(".species-group");
+    var inp   = document.getElementById("age-input");
+    var msg   = document.getElementById("age-msg");
+    var panel = document.getElementById("result-panel");
+    document.getElementById("yr").textContent = new Date().getFullYear();
 
-    let curSp = 'dog', frame = null, curVal = 0;
-    const REDUCE_MOTION = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var curSp = "dog", frame = null, curVal = 0;
+    var REDUCE_MOTION = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    /* Build species buttons via DOM APIs (no innerHTML/template strings) */
-    SPECIES.forEach(sp => {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'sp-btn'; b.dataset.species = sp.id;
-      b.setAttribute('aria-pressed', sp.id === curSp ? 'true' : 'false');
-      const ic = document.createElement('span');
-      ic.className = 'ico'; ic.setAttribute('aria-hidden', 'true'); ic.textContent = sp.icon;
+    /* 6. Build species buttons via DOM API only (no innerHTML) */
+    SPECIES.forEach(function(sp) {
+      var b  = document.createElement("button");
+      b.type = "button"; b.className = "sp-btn"; b.dataset.species = sp.id;
+      b.setAttribute("aria-pressed", sp.id === curSp ? "true" : "false");
+      var ic = document.createElement("span");
+      ic.className = "ico"; ic.setAttribute("aria-hidden", "true"); ic.textContent = sp.icon;
       b.append(ic, sp.label);
-      b.addEventListener('click', () => pick(sp.id));
+      b.addEventListener("click", function() { pick(sp.id); });
       grp.appendChild(b);
     });
 
     function pick(id) {
       curSp = id;
-      grp.querySelectorAll('.sp-btn').forEach(b => {
-        b.setAttribute('aria-pressed', b.dataset.species === id ? 'true' : 'false');
+      card.dataset.sp = id;          /* drives CSS species-accent variables */
+      grp.querySelectorAll(".sp-btn").forEach(function(b) {
+        b.setAttribute("aria-pressed", b.dataset.species === id ? "true" : "false");
       });
       update();
     }
 
-    /* 6. Input listeners */
-    inp.addEventListener('input', update);
-    inp.addEventListener('change', update);
+    /* 7. Input listeners */
+    inp.addEventListener("input",  update);
+    inp.addEventListener("change", update);
 
-    function setMsg(t, type) { msg.textContent = t; msg.className = 'msg ' + type; }
+    function setMsg(t, type) { msg.textContent = t; msg.className = "msg " + type; }
 
-    /* 7. Animated counter — ease-out cubic, skipped for reduced-motion */
+    /* 8. Animated counter -- ease-out cubic.
+       Skipped entirely when prefers-reduced-motion is set. */
     function animateTo(target, draw) {
       if (frame) cancelAnimationFrame(frame);
       if (REDUCE_MOTION) { curVal = target; draw(curVal, true); return; }
-      const from = curVal, diff = target - from;
-      const dur = Math.min(350, Math.abs(diff) * 12 + 80);
-      const t0 = performance.now();
+      var from = curVal, diff = target - from;
+      var dur  = Math.min(350, Math.abs(diff) * 12 + 80);
+      var t0   = performance.now();
       function step(now) {
-        const p = Math.min(1, (now - t0) / dur);
-        const e = 1 - Math.pow(1 - p, 3);
+        var p = Math.min(1, (now - t0) / dur);
+        var e = 1 - Math.pow(1 - p, 3);       /* ease-out cubic */
         curVal = from + diff * e;
         draw(curVal, p >= 1);
         if (p < 1) frame = requestAnimationFrame(step);
@@ -526,54 +453,97 @@
       frame = requestAnimationFrame(step);
     }
 
-    /* 8. Render helpers — build nodes directly, set text via textContent only */
+    /* 9. Render helpers.
+       renderResult builds DOM nodes ONCE per call, then passes a
+       text node reference into the animation loop. Only that text
+       node's content is mutated each frame -- no repeated DOM
+       restructuring during the count-up animation.              */
     function renderResult(human, stage, petAge) {
-      const spLabel = SPECIES.find(s => s.id === curSp).label.toLowerCase();
-      panel.className = 'result-panel active';
-      animateTo(human, (v, done) => {
-        const d = Math.round(v * 10) / 10;
-        const badge = document.createElement('div');
-        badge.className = 'stage-badge'; badge.textContent = `${stage.icon} ${stage.label}`;
-        const num = document.createElement('div');
-        num.className = 'result-num'; num.append(String(d));
-        const unit = document.createElement('span');
-        unit.className = 'unit'; unit.textContent = 'human yrs';
-        num.append(unit);
-        const nodes = [badge, num];
+      panel.className = "result-panel active";
+
+      /* Build structure once */
+      var badge = document.createElement("div");
+      badge.className = "stage-badge";
+      badge.textContent = stage.icon + "\u2009" + stage.label; /* thin space */
+
+      var numNode = document.createTextNode("");   /* only this is touched per frame */
+      var num  = document.createElement("div");
+      num.className = "result-num";
+      num.append(numNode);
+      var unit = document.createElement("span");
+      unit.className = "unit"; unit.textContent = "human yrs";
+      num.append(unit);
+
+      panel.replaceChildren(badge, num);           /* one write to init panel */
+
+      var spLabel      = SPECIES.filter(function(s) { return s.id === curSp; })[0].label.toLowerCase();
+      var finalRounded = Math.round(human * 10) / 10;
+
+      animateTo(human, function(v, done) {
+        numNode.textContent = String(Math.round(v * 10) / 10); /* text-only update per frame */
         if (done) {
-          const p = document.createElement('p');
-          p.className = 'flavour';
-          p.textContent = flavour(stage.id, spLabel, petAge, d);
-          nodes.push(p);
+          var p  = document.createElement("p");
+          p.className   = "flavour";
+          p.textContent = flavour(stage.id, spLabel, petAge, finalRounded);
+          panel.appendChild(p);  /* appended once when animation is complete */
         }
-        panel.replaceChildren(...nodes);
       });
     }
+
     function renderPlaceholder(t) {
-      if (frame) cancelAnimationFrame(frame);
-      curVal = 0; panel.className = 'result-panel';
-      const p = document.createElement('p'); p.className = 'placeholder'; p.textContent = t;
+      if (frame) cancelAnimationFrame(frame);   /* stop any running animation first */
+      curVal = 0;
+      panel.className = "result-panel";
+      var p = document.createElement("p");
+      p.className = "placeholder"; p.textContent = t;
       panel.replaceChildren(p);
     }
 
-    /* 9. Main update — validates then renders */
+    /* 10. Main update -- validate input, then render */
     function update() {
-      const raw = inp.value.trim();
-      if (raw === '') { setMsg('', 'ok'); renderPlaceholder('Enter your pet\u2019s age above \u2728'); return; }
-      const v = parseFloat(raw);
-      if (!isFinite(v) || isNaN(v)) { setMsg('Please enter a valid number.', 'err'); renderPlaceholder('\u26a0\ufe0f Invalid input'); return; }
-      if (v < 0) { setMsg('Age can\u2019t be negative \u2014 clamped to 0.', 'err'); inp.value = 0; renderResult(0, getStage(0, curSp), 0); return; }
-      const cap = AGE_CAP[curSp];
-      if (v > cap) {
-        setMsg(`Max tracked age for this species is ${cap} yrs.`, 'err');
-        const h = convert(curSp, cap); renderResult(h, getStage(h, curSp), cap); return;
+      var raw = inp.value.trim();
+
+      /* Empty / cleared */
+      if (raw === "") {
+        setMsg("", "ok");
+        renderPlaceholder("Enter your pet\u2019s age above \u2728");
+        return;
       }
-      setMsg('', 'ok');
-      const h = convert(curSp, v); renderResult(h, getStage(h, curSp), v);
+
+      var v = parseFloat(raw);
+
+      /* Non-numeric or Infinity (e.g. "abc", "1e999") */
+      if (!isFinite(v) || isNaN(v)) {
+        setMsg("Please enter a valid number.", "err");
+        renderPlaceholder("\u26A0\uFE0F Invalid input");
+        return;
+      }
+
+      /* Negative -- clamp to zero with warning */
+      if (v < 0) {
+        setMsg("Age can\u2019t be negative \u2014 clamped to 0.", "err");
+        inp.value = 0;
+        renderResult(0, getStage(0), 0);
+        return;
+      }
+
+      /* Beyond species maximum -- clamp, still show a result */
+      var cap = AGE_CAP[curSp];
+      if (v > cap) {
+        setMsg("Max tracked age for this species is " + cap + " yrs.", "err");
+        var hc = convert(curSp, cap);
+        renderResult(hc, getStage(hc), cap);
+        return;
+      }
+
+      /* Happy path */
+      setMsg("", "ok");
+      var h = convert(curSp, v);
+      renderResult(h, getStage(h), v);
     }
 
-    renderPlaceholder('Enter your pet\u2019s age above \u2728');
+    /* Initial state */
+    renderPlaceholder("Enter your pet\u2019s age above \u2728");
   </script>
 </body>
-
 </html>
